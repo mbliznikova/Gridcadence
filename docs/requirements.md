@@ -11,7 +11,7 @@ iPhone app: user gives 1–6 candidate photos + a screenshot of their profile gr
 - A Share Extension target (with an App Group shared with the app) will be added before the app phase. It doesn't exist during the spike.
 
 ## Step 0 — spike (before the app)
-A temporary debug screen in the app, run on a physical device, that loops over the fixture cases in `GridcadenceTests/Fixtures/` (each case: one grid screenshot + 3–6 candidate photos) and prints results to the console:
+A test in `GridcadenceTests`, run on an Apple silicon Mac with Apple Intelligence enabled (the app's hosted test target run as "Designed for iPad"; fallback: a macOS unit-test target). It loads the fixture cases from the test bundle (`GridcadenceTests/Fixtures/`, each case: one grid screenshot + 3–6 candidate photos + a reference order with a short note per photo) and prints results to the test log. It is skipped in the Simulator.
 1. Crop grid cells from the screenshot.
 2. Compute per image: Vision feature print, aesthetics score, dominant colors, brightness, saliency rect.
 3. Send images + metrics to the on-device Foundation Model; ask for the posting order and a one-line reason per photo.
@@ -35,18 +35,19 @@ I'll compare results to reference answers and decide one of: the model picks the
 4. **Warnings per candidate:** crop cuts a face/main subject, low aesthetics score, utility image (screenshot/doc), near-duplicate of a visible post.
 5. **Reasons:** one line per candidate from the on-device model, given the metrics. Template fallback if the model is unavailable.
 
+Scoring (steps 2–4) and the template reasons are required: most iPhones can't run the on-device model, so the app must give a full recommendation without it.
+
 ## Output
 - Preview of the future grid, new posts highlighted.
 - Step through: after post 1, 2, …
 - Drag to reorder; scores and warnings update live.
 
 ## Tests
-Unit tests (Swift Testing) with fixture screenshots/metrics for: cell cropping, grid shift + pinned posts, permutation scoring. Vision/Foundation Models run only on a real device — keep them behind thin functions.
+Unit tests (Swift Testing) with fixture screenshots/metrics for: cell cropping, grid shift + pinned posts, permutation scoring. Vision/Foundation Models don't run in the Simulator (the spike runs them on a Mac) — keep them behind thin functions.
 
 ## Not in v0
 Instagram/Pixelfed APIs, stats/analytics module, Android/web, posting, accounts.
 
 ## Open
 - Pixelfed grid thumbnail ratio.
-- Fallback (no Apple Intelligence device): support it, or require a capable device?
 - Remember the grid between sessions?
