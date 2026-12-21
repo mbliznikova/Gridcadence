@@ -3,9 +3,9 @@
 Native iOS app that recommends the order to post photos so a profile grid looks varied and intentional. Full requirements: `docs/requirements.md`.
 
 ## Stack
-- Swift, SwiftUI, iPhone only, iOS 27+.
+- Swift, SwiftUI, iPhone only, iOS 18+.
 - Targets: app + Share Extension, sharing images through an App Group.
-- Apple frameworks only: Vision, Core Image, Foundation Models, PhotosUI. Ask before adding any dependency.
+- Apple frameworks only: Vision, Core Image, PhotosUI. No Foundation Models in v1. Ask before adding any dependency.
 - No network calls, no backend, no analytics or crash SDKs.
 
 ## How to work
@@ -17,7 +17,7 @@ Native iOS app that recommends the order to post photos so a profile grid looks 
 - Plan before coding anything non-trivial. Work on the current step only (spike first, app after).
 
 ## Device-only code
-Vision requests and Foundation Models don't run in the Simulator. Don't try.
+Vision requests don't run in the Simulator. Don't try.
 - Keep them behind thin functions that return plain values (metrics, strings).
 - Test everything else with fixture metrics.
 - When device output is needed, ask me to run it on my phone and paste the logs.

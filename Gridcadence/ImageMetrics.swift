@@ -15,8 +15,8 @@ nonisolated struct ImageMetrics: Equatable, Sendable {
     var brightness: Double
     /// Dominant colors, largest share first.
     var colors: [HSB]
-    /// Color names covering a good share of the pixels, largest share first (for reasons).
-    var colorNames: [String] = []
+    /// Broad tones covering a good share of the pixels, largest share first (for reasons).
+    var tones: [String] = []
     /// Vision aesthetics score, −1…1.
     var aesthetics: Float? = nil
     var isUtility: Bool? = nil

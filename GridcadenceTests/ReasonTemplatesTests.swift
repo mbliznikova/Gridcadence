@@ -4,11 +4,11 @@ import Testing
 struct ReasonTemplatesTests {
     // Cells g1 g2 g3, then candidates x y. Indices: g1 0, g2 1, g3 2, x 3, y 4.
     let metrics = [
-        ImageMetrics(id: "g1", brightness: 0.9, colors: [HSB(h: 0, s: 0, b: 1)], colorNames: ["white"]),
-        ImageMetrics(id: "g2", brightness: 0.6, colors: [HSB(h: 30, s: 0.3, b: 0.9)], colorNames: ["beige"]),
-        ImageMetrics(id: "g3", brightness: 0.25, colors: [HSB(h: 120, s: 0.7, b: 0.3)], colorNames: ["dark green", "black"]),
-        ImageMetrics(id: "x", brightness: 0.5, colors: [HSB(h: 220, s: 0.8, b: 0.8)], colorNames: ["blue", "white"]),
-        ImageMetrics(id: "y", brightness: 0.1, colors: [HSB(h: 0, s: 0, b: 0.05)], colorNames: ["black", "dark gray"]),
+        ImageMetrics(id: "g1", brightness: 0.9, colors: [HSB(h: 0, s: 0, b: 1)], tones: ["bright"]),
+        ImageMetrics(id: "g2", brightness: 0.6, colors: [HSB(h: 30, s: 0.3, b: 0.9)], tones: ["warm"]),
+        ImageMetrics(id: "g3", brightness: 0.25, colors: [HSB(h: 120, s: 0.7, b: 0.3)], tones: ["green", "dark"]),
+        ImageMetrics(id: "x", brightness: 0.5, colors: [HSB(h: 220, s: 0.8, b: 0.8)], tones: ["cool blue", "bright"]),
+        ImageMetrics(id: "y", brightness: 0.1, colors: [HSB(h: 0, s: 0, b: 0.05)], tones: ["dark", "muted"]),
     ]
     let similarity: [[Double]] = [
         [1, 0, 0, 0.3, 0.1],
@@ -53,17 +53,17 @@ struct ReasonTemplatesTests {
 
     @Test func templateNamesOnlyTheImageThatDecided() {
         #expect(templateReason(facts[0], metrics: metrics, cellCount: 3)
-                == "Goes 1st: it fits anywhere, so it takes the spot the others leave.")
+                == "Goes 1st: no look-alikes nearby — any spot works.")
         #expect(templateReason(facts[1], metrics: metrics, cellCount: 3)
                 == "Goes 2nd to stay away from g3, which looks like it.")
     }
 
-    @Test func templateNamesTheSharedColorWhenColorIsTheReason() {
+    @Test func templateNamesTheSharedToneWhenColorIsTheReason() {
         // y and g3: look-alike 0.75, color part 0.5 × 0.9 = 0.45 > feature part 0.30.
         let colorFacts = facts([0, 1], colors: colorSimilarity)
         #expect(colorFacts[1].decider?.byColor == true)
         #expect(templateReason(colorFacts[1], metrics: metrics, cellCount: 3)
-                == "Goes 2nd to stay away from g3, which has the same black tones.")
+                == "Goes 2nd to stay away from g3, which has the same dark tones.")
     }
 
     @Test func templateAdmitsAStillAlikeNeighbor() {
@@ -72,15 +72,5 @@ struct ReasonTemplatesTests {
         #expect(alike[0].decider?.avoided == false)
         #expect(templateReason(alike[0], metrics: metrics, cellCount: 3)
                 == "Goes 1st next to g3, which looks like it, but every other spot makes the grid more alike.")
-    }
-
-    @Test func reasonsPromptListsOrderAndNeighbors() {
-        let prompt = reasonsPrompt(grid: Array(metrics.prefix(3)), candidates: Array(metrics.suffix(2)),
-                                   facts: facts, pinned: 0)
-        let lines = prompt.split(separator: "\n").map(String.init)
-        #expect(lines.contains("Posting order: x, y"))
-        #expect(lines.contains("x (1st): g1 on the right 0.30, g3 below 0.50"))
-        #expect(lines.contains("y (2nd): x on the right 0.40, g2 below 0.10"))
-        #expect(lines.last == "Return one reason per photo id.")
     }
 }

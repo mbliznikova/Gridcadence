@@ -30,43 +30,41 @@ struct ColorMetricsTests {
     }
 
     @Test(arguments: [
-        (HSB(h: 0, s: 0, b: 0.05), "black"),
-        (HSB(h: 0, s: 0, b: 1), "white"),
-        (HSB(h: 0, s: 0.05, b: 0.75), "light gray"),
-        (HSB(h: 0, s: 0, b: 0.5), "gray"),
-        (HSB(h: 0, s: 0, b: 0.3), "dark gray"),
-        (HSB(h: 0, s: 1, b: 1), "red"),
-        (HSB(h: 350, s: 0.9, b: 0.8), "red"),
-        (HSB(h: 220, s: 0.8, b: 0.8), "blue"),
-        (HSB(h: 120, s: 0.7, b: 0.3), "dark green"),
-        (HSB(h: 30, s: 0.3, b: 0.9), "beige"),
-        (HSB(h: 30, s: 0.8, b: 0.3), "brown"),
-        (HSB(h: 320, s: 0.3, b: 0.9), "pale pink"),
-        // From the fixtures: the pink dress, the aspens, the oxen, a white counter with a blue tint.
-        (HSB(h: 15, s: 0.3, b: 0.85), "pink"),
-        (HSB(h: 45, s: 0.85, b: 0.8), "yellow"),
-        (HSB(h: 2, s: 0.21, b: 0.32), "brown"),
-        (HSB(h: 210, s: 0.15, b: 0.92), "white"),
-        // Muddy shadows are gray, not a dark color.
-        (HSB(h: 11, s: 0.13, b: 0.44), "gray"),
+        (HSB(h: 0, s: 0, b: 0.05), "dark"),
+        (HSB(h: 120, s: 0.7, b: 0.2), "dark"),
+        (HSB(h: 0, s: 0, b: 1), "bright"),
+        (HSB(h: 0, s: 0.05, b: 0.75), "muted"),
+        (HSB(h: 0, s: 1, b: 1), "warm"),
+        (HSB(h: 350, s: 0.9, b: 0.8), "warm"),
+        (HSB(h: 220, s: 0.8, b: 0.8), "cool blue"),
+        (HSB(h: 120, s: 0.7, b: 0.5), "green"),
+        // From the fixtures: the pink dress and hazy dry grass (the same pixels, both warm), the magnolia,
+        // the aspens, a pale sky, a white counter with a blue tint, muddy shadows.
+        (HSB(h: 15, s: 0.3, b: 0.85), "warm"),
+        (HSB(h: 17, s: 0.29, b: 0.75), "warm"),
+        (HSB(h: 331, s: 0.44, b: 0.6), "warm"),
+        (HSB(h: 45, s: 0.85, b: 0.8), "warm"),
+        (HSB(h: 210, s: 0.38, b: 0.95), "cool blue"),
+        (HSB(h: 210, s: 0.15, b: 0.92), "bright"),
+        (HSB(h: 11, s: 0.13, b: 0.44), "muted"),
     ])
-    func namesOneColor(color: HSB, name: String) {
-        #expect(colorName(color) == name)
+    func namesOneTone(color: HSB, tone expected: String) {
+        #expect(tone(color) == expected)
     }
 
-    @Test func colorNamesCountPixelsAndDropSmallShares() {
-        // 100×100: rows 0–69 pink, 70–94 blue, 95–99 red (5%, below the minimum share).
+    @Test func tonesCountPixelsAndDropSmallShares() {
+        // 100×100: rows 0–69 pink, 70–94 blue, 95–99 green (5%, below the minimum share).
         let context = CGContext(data: nil, width: 100, height: 100, bitsPerComponent: 8, bytesPerRow: 400,
                                 space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         let bands: [(y: Int, height: Int, rgb: (CGFloat, CGFloat, CGFloat))] = [
-            (30, 70, (0.85, 0.66, 0.6)), (5, 25, (0.2, 0.4, 0.8)), (0, 5, (0.9, 0.1, 0.1)),
+            (30, 70, (0.85, 0.66, 0.6)), (5, 25, (0.2, 0.4, 0.8)), (0, 5, (0.1, 0.8, 0.1)),
         ]
         for band in bands {  // CGContext origin is bottom-left.
             context.setFillColor(red: band.rgb.0, green: band.rgb.1, blue: band.rgb.2, alpha: 1)
             context.fill(CGRect(x: 0, y: band.y, width: 100, height: band.height))
         }
-        #expect(colorNames(of: context.makeImage()!) == ["pink", "blue"])
+        #expect(tones(of: context.makeImage()!) == ["warm", "cool blue"])
     }
 
     @Test func paletteDistances() {

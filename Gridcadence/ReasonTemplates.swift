@@ -61,27 +61,17 @@ nonisolated func reasonFacts(order: [Int], cellCount: Int, pinned: Int,
 /// `metrics` covers cells then candidates, in the same order as the similarity matrices.
 nonisolated func templateReason(_ facts: ReasonFacts, metrics: [ImageMetrics], cellCount: Int) -> String {
     let goes = "Goes \(ordinal(facts.position))"
-    guard let decider = facts.decider else { return "\(goes): it fits anywhere, so it takes the spot the others leave." }
+    guard let decider = facts.decider else { return "\(goes): no look-alikes nearby — any spot works." }
     let other = metrics[decider.index]
-    let shared = decider.byColor ? sharedColor(metrics[cellCount + facts.photo], other) : nil
+    let shared = decider.byColor ? sharedTone(metrics[cellCount + facts.photo], other) : nil
     let likeness = shared.map { "which has the same \($0) tones" } ?? "which looks like it"
     if decider.avoided { return "\(goes) to stay away from \(other.id), \(likeness)." }
     return "\(goes) next to \(other.id), \(likeness), but every other spot makes the grid more alike."
 }
 
-/// The first of `a`'s color names that `b` has too.
-private nonisolated func sharedColor(_ a: ImageMetrics, _ b: ImageMetrics) -> String? {
-    a.colorNames.first { b.colorNames.contains($0) }
-}
-
-/// "on the left", "above", … for reasons and the reasons prompt.
-nonisolated func sideText(_ side: Side) -> String {
-    switch side {
-    case .left: "on the left"
-    case .right: "on the right"
-    case .above: "above"
-    case .below: "below"
-    }
+/// The first of `a`'s tones that `b` has too.
+private nonisolated func sharedTone(_ a: ImageMetrics, _ b: ImageMetrics) -> String? {
+    a.tones.first { b.tones.contains($0) }
 }
 
 nonisolated func ordinal(_ n: Int) -> String {

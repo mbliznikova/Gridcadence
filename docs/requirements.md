@@ -4,7 +4,7 @@
 iPhone app: user gives 1–6 candidate photos + a screenshot of their profile grid (Instagram or Pixelfed). App recommends which to post first, second, etc., so the grid looks varied and intentional, not monotonous or sloppy. Shows a preview of the future grid with a short reason per photo.
 
 ## Constraints
-- Native iOS, SwiftUI, iPhone only, iOS 27+.
+- Native iOS, SwiftUI, iPhone only, iOS 18+ (the Vision APIs used need iOS 18).
 - All analysis on device: Vision, Core Image. No Foundation Models in v1. No network calls, no backend, no accounts, no third-party SDKs.
 - Minimal code, no over-abstraction. Plain structs and functions.
 - All thresholds/weights as named constants in `Tuning.swift`.
@@ -39,7 +39,7 @@ Similarity means **looks alike**: feature-print distance plus color (palette) di
    - variety across the top 9–12 cells, weighted to the top 6–9: hue, brightness, subject scale; penalize runs of 3 similar,
    - mode: **Distinct** (default) or **Cohesive** (keep the overall palette, still no merging neighbors).
 3. **Warnings per candidate:** crop cuts a face/main subject, low aesthetics score, utility image (screenshot/doc), looks alike a post it will sit next to.
-4. **Reasons:** one short sentence per candidate, built from the metrics by templates, saying why it goes in that position. It names only the image that decided it: the most alike one it was kept away from, or, if no spot was good, the one it still sits next to. Colors are named only when color is what makes the two look alike.
+4. **Reasons:** one short sentence per candidate, built from the metrics by templates, saying why it goes in that position. It names only the image that decided it: the most alike one it was kept away from, or, if no spot was good, the one it still sits next to. Color comes in only when it's what makes the two look alike, and then as a broad tone (warm, cool blue, green, dark, bright, muted), never an exact color name. With no look-alike nearby: "No look-alikes nearby — any spot works."
 
 Scoring (steps 1–3) and the template reasons give the full recommendation on every device.
 
@@ -47,6 +47,7 @@ Scoring (steps 1–3) and the template reasons give the full recommendation on e
 - Preview of the future grid, new posts highlighted.
 - Step through: after post 1, 2, …
 - Drag to reorder; scores and warnings update live.
+- Reasons refer to photos visually (a thumbnail inline, or the photo highlighted in the preview), never by internal ids like g1 or b.
 
 ## Tests
 Unit tests (Swift Testing) with fixture screenshots/metrics for: cell cropping, grid shift + pinned posts, permutation scoring. Vision (and the spike's Foundation Models code) doesn't run in the Simulator (the spike runs it on a Mac) — keep it behind thin functions.

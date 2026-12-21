@@ -8,9 +8,10 @@ The repo is the Xcode template plus `docs/requirements.md` and `CLAUDE.md`. Befo
 - The spike is a **test in `GridcadenceTests`**. Fixtures load from the test bundle and results print to the test log.
 - Fixtures are **Instagram only** (3 columns, 3:4 cells). The Pixelfed ratio stays open.
 - The reference answer is the **order plus a short note per photo**.
-- **The scoring and the template fallback are required.** Most iPhones can't run the model.
+- **The scoring and the template reasons are required.** They give the whole recommendation on every device.
 - **Decision (2026-12-17): Path R. The scorer picks the order.** In spike run 2 the model returned the candidates in the order they were shown in 43 of 45 runs, while the scorer broke no avoid rules in 4 of 5 cases. Path M is dropped.
-- **Decision (2026-12-21): v1 uses template reasons only, no Foundation Models.** Model-written reasons are a possible later feature. The model was the only reason for iOS 27; every Vision API we use needs iOS 18 (deployment target change pending your OK).
+- **Decision (2026-12-21): v1 uses template reasons only, no Foundation Models.** Model-written reasons are a possible later feature. The spike's model code (`PostingOrderModel`, `OrderPrompt`, the model tests) is deleted; its results are recorded here and in git.
+- **Decision (2026-12-21): deployment target iOS 18.** The model was the only reason for iOS 27; every Vision API we use needs iOS 18. The code builds and the unit tests pass with `IPHONEOS_DEPLOYMENT_TARGET=18.0`.
 - **Scope now, on Xcode 26.3:** only the code that doesn't need the iOS 27 SDK, plus its unit tests, passing in the Simulator. `VisionMetrics` is written now but run later. No Foundation Models code until Xcode 27 is installed. The deployment target stays at 26.2 for now.
 - I refer to the requirements by their section names. The warnings (Analysis step 3) go with grid simulation and scoring.
 - **Similarity means "looks alike"** (2026-12-17): feature-print distance plus palette distance. There's no separate duplicate check and no perceptual hash, and the old Analysis step 1 (keep the best of near-duplicates) is dropped.
@@ -89,9 +90,9 @@ If you want to try the Vision metrics before the macOS upgrade, your iPhone 12 m
 - Result: no refusals. Templates won (see the decision above).
 
 **Template reasons, rewritten (2026-12-21):**
-- **Color names** come from counting named pixels (`colorNames(of:)`, on a 48 px wide copy), not from naming the kMeans cluster averages, which blended red coats and straw into wrong colors. The naming cutoffs were checked against every fixture photo. Known limit: dry grass in smoky sunlight has the same pixel colors as the pink dress, so it's named pink too.
-- **Wording:** one sentence per photo naming only the image that decided its position: the most alike image it would sit next to if it swapped places with another photo ("Goes 2nd to stay away from a, which looks like it."), or, at look-alike ≥ 0.7, the one it still sits next to. If neither, it "fits anywhere". The shared color is named only when the color part of the look-alike score outweighs the feature-print part. With the placeholder weights it always does, so this waits for the tuning.
-- `SpikeTests/templateReasons` prints the reasons, no model.
+- **Tones, not color names:** each pixel of a 48 px wide copy gets a broad tone (warm, cool blue, green, dark, bright, muted; `tones(of:)`), and tones covering ≥ 10% count. Exact color names misfired: dry grass in smoky sunlight has the same pixel colors as the pink dress. Averaging kMeans clusters also blended red coats and straw into wrong colors.
+- **Wording:** one sentence per photo naming only the image that decided its position: the most alike image it would sit next to if it swapped places with another photo ("Goes 2nd to stay away from a, which looks like it."), or, at look-alike ≥ 0.7, the one it still sits next to. If neither: "No look-alikes nearby — any spot works." The shared tone is named only when the color part of the look-alike score outweighs the feature-print part. With the placeholder weights it always does, and "warm" is the shared tone in most cases, so this waits for the tuning.
+- `SpikeTests/templateReasons` prints the reasons; `SpikeTests/scoreOrders` prints the scorer's order, rule checks and the look-alike pairs CSV. Both stay until the weights are tuned.
 
 **Next:** you label look-alike pairs from `look-alike-pairs.csv`, then I tune the scorer weights in `Tuning.swift` against your labels.
 
@@ -253,8 +254,9 @@ Picking the best of near-duplicates is out. Photos that look alike are kept apar
 - Detected-cells view with tap-to-exclude.
 - Settings: platform and pinned posts 0–3.
 - Grid preview with step-through, drag to reorder, and live scores and warnings.
+- Reasons show the deciding photo as a thumbnail or highlight it in the preview, never by id. `templateReason` will return the deciding image's index alongside the text for that.
 - **Open:** the Pixelfed ratio, and whether to remember the grid.
-- **Manual:** check on the iPhone 12 mini (it runs iOS 18+, so it works once the deployment target is lowered).
+- **Manual:** check on the iPhone 12 mini (it runs iOS 18+).
 - **Tests:** only the pure logic above.
 
 ### Phase 5: Share Extension

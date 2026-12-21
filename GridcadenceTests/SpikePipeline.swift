@@ -62,7 +62,7 @@ private func metrics(id: String, shown: CGImage, full: CGImage) async throws -> 
     let image = CIImage(cgImage: shown)
     let score = try await aesthetics(of: full)
     return ImageMetrics(id: id, brightness: brightness(of: image), colors: dominantColors(of: image),
-                        colorNames: colorNames(of: shown), aesthetics: score.score, isUtility: score.isUtility)
+                        tones: tones(of: shown), aesthetics: score.score, isUtility: score.isUtility)
 }
 
 /// Loads an image at full size with its EXIF orientation applied.

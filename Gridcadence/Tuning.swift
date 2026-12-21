@@ -30,42 +30,24 @@ nonisolated enum Tuning {
     /// kMeans alpha is trusted as cluster weight only if the alphas sum to 1 within this.
     static let colorWeightSumTolerance = 0.05
 
-    // MARK: Color names (HSB, 0–1; hues in degrees). Checked against the fixture photos.
+    // MARK: Tones for reasons (HSB, 0–1; hues in degrees). Checked against the fixture photos.
 
-    /// Photos are named pixel by pixel on a copy this many pixels wide.
-    static let colorNameSampleWidth = 48
-    /// A color name must cover at least this share of the pixels to count as one of a photo's colors.
-    static let colorNameMinShare = 0.1
-    static let nameBlackMaxBrightness = 0.15
-    /// Bright pixels with less saturation than this are "white" (a white counter has a slight tint).
-    static let nameWhiteMinBrightness = 0.85
-    static let nameWhiteMaxSaturation = 0.2
-    /// Grays: low saturation, or low saturation × brightness (muddy shadows).
-    static let nameGrayMaxSaturation = 0.12
-    static let nameGrayMaxChroma = 0.06
-    /// Below this brightness a color is "dark …".
-    static let nameDarkMaxBrightness = 0.4
-    /// At or above this brightness a color can be "light gray" or "pale …".
-    static let nameLightMinBrightness = 0.65
-    /// Below this saturation a light color is "pale …".
-    static let namePaleMaxSaturation = 0.4
-    /// Warm hues (red to yellow-orange) up to this hue, and from `namePinkMinHue` on.
-    static let nameWarmMaxHue = 50.0
-    /// Warm hues below this brightness are "brown" (a saturated red stays "dark red").
-    static let nameBrownMaxBrightness = 0.5
-    static let nameDarkRedMinSaturation = 0.5
-    /// Warm, light hues below this saturation are "pink" (reddish) or "beige".
-    static let nameWarmPaleMaxSaturation = 0.45
-    /// Reddish warm hues: below this hue or from `namePinkMinHue` on. The pink dress (case01) is at 5–20°.
-    static let nameReddishMaxHue = 22.0
-    static let namePinkMinHue = 345.0
-    /// Saturated warm hues from here to `nameWarmMaxHue` are "yellow" (the aspens in case01 are at 40–50°).
-    static let nameYellowMinHue = 40.0
-
-    // MARK: Similarity
-
-    /// How many most-similar images to list per candidate in the model prompt.
-    static let promptSimilarCount = 3
+    /// Tones are judged pixel by pixel on a copy this many pixels wide.
+    static let toneSampleWidth = 48
+    /// A tone must cover at least this share of the pixels to count as one of a photo's tones.
+    static let toneMinShare = 0.1
+    static let toneDarkMaxBrightness = 0.3
+    /// Bright pixels with less saturation than this are "bright" (whites, a white counter with a slight tint).
+    static let toneBrightMinBrightness = 0.85
+    static let toneBrightMaxSaturation = 0.2
+    /// "Muted": low saturation, or low saturation × brightness (muddy shadows, smoke).
+    static let toneMutedMaxSaturation = 0.15
+    static let toneMutedMaxChroma = 0.08
+    /// Hues from here to `toneBlueMinHue` are "green", then "cool blue" up to `toneWarmMinHue`, the rest "warm"
+    /// (reds, oranges, yellows, browns, pinks, magentas).
+    static let toneGreenMinHue = 70.0
+    static let toneBlueMinHue = 160.0
+    static let toneWarmMinHue = 290.0
 
     // MARK: Look-alike score (placeholders, to tune against labeled pairs)
 
