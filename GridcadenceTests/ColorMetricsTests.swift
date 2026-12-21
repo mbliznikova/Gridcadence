@@ -42,9 +42,31 @@ struct ColorMetricsTests {
         (HSB(h: 30, s: 0.3, b: 0.9), "beige"),
         (HSB(h: 30, s: 0.8, b: 0.3), "brown"),
         (HSB(h: 320, s: 0.3, b: 0.9), "pale pink"),
+        // From the fixtures: the pink dress, the aspens, the oxen, a white counter with a blue tint.
+        (HSB(h: 15, s: 0.3, b: 0.85), "pink"),
+        (HSB(h: 45, s: 0.85, b: 0.8), "yellow"),
+        (HSB(h: 2, s: 0.21, b: 0.32), "brown"),
+        (HSB(h: 210, s: 0.15, b: 0.92), "white"),
+        // Muddy shadows are gray, not a dark color.
+        (HSB(h: 11, s: 0.13, b: 0.44), "gray"),
     ])
-    func colorNames(color: HSB, name: String) {
+    func namesOneColor(color: HSB, name: String) {
         #expect(colorName(color) == name)
+    }
+
+    @Test func colorNamesCountPixelsAndDropSmallShares() {
+        // 100×100: rows 0–69 pink, 70–94 blue, 95–99 red (5%, below the minimum share).
+        let context = CGContext(data: nil, width: 100, height: 100, bitsPerComponent: 8, bytesPerRow: 400,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let bands: [(y: Int, height: Int, rgb: (CGFloat, CGFloat, CGFloat))] = [
+            (30, 70, (0.85, 0.66, 0.6)), (5, 25, (0.2, 0.4, 0.8)), (0, 5, (0.9, 0.1, 0.1)),
+        ]
+        for band in bands {  // CGContext origin is bottom-left.
+            context.setFillColor(red: band.rgb.0, green: band.rgb.1, blue: band.rgb.2, alpha: 1)
+            context.fill(CGRect(x: 0, y: band.y, width: 100, height: band.height))
+        }
+        #expect(colorNames(of: context.makeImage()!) == ["pink", "blue"])
     }
 
     @Test func paletteDistances() {

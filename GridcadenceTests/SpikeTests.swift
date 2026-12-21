@@ -141,7 +141,8 @@ struct SpikeTests {
             let cellCount = measured.cells.count
             let best = bestOrder(candidateCount: fixture.candidates.count, cellCount: cellCount,
                                  pinned: fixture.pinned, similarity: similarity)
-            let facts = reasonFacts(order: best.order, cellCount: cellCount, pinned: fixture.pinned, similarity: similarity)
+            let facts = reasonFacts(order: best.order, cellCount: cellCount, pinned: fixture.pinned,
+                                    similarity: similarity, colorSimilarity: colorLikenessMatrix(measured))
             let metrics = measured.gridMetrics + measured.candidateMetrics
             let prompt = reasonsPrompt(grid: measured.gridMetrics, candidates: measured.candidateMetrics,
                                        facts: facts, pinned: fixture.pinned)
@@ -188,6 +189,38 @@ struct SpikeTests {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         Testing.Attachment.record(String(decoding: try encoder.encode(results), as: UTF8.self), named: "reasons.json")
     }
+
+    /// Template reasons for the scorer's order, no model. Prints every image's color clusters with their
+    /// names first, to check the names against the photos.
+    @Test func templateReasons() async throws {
+        for fixture in try loadCases() {
+            let measured = try await measure(fixture)
+            let similarity = lookAlikeMatrix(measured)
+            let cellCount = measured.cells.count
+            let metrics = measured.gridMetrics + measured.candidateMetrics
+            print("\n=== \(fixture.id) (pinned \(fixture.pinned)) ===")
+            for (id, image) in measured.cells + measured.candidates {
+                Testing.Attachment.record(image, named: "\(fixture.id)-crop-\(id).png")
+            }
+            for m in metrics {
+                print("\(m.id): \(m.colorNames.joined(separator: ", "))")
+            }
+            let best = bestOrder(candidateCount: fixture.candidates.count, cellCount: cellCount,
+                                 pinned: fixture.pinned, similarity: similarity)
+            print("scorer order: \(best.order.map { fixture.candidates[$0] }.joined(separator: ","))")
+            let facts = reasonFacts(order: best.order, cellCount: cellCount, pinned: fixture.pinned,
+                                    similarity: similarity, colorSimilarity: colorLikenessMatrix(measured))
+            for f in facts {
+                let around = f.neighbors.map { "\(metrics[$0.index].id) \(sideText($0.side)) \(f2($0.lookAlike))" }
+                let decider = f.decider.map {
+                    "\($0.avoided ? "avoided" : "still next to") \(metrics[$0.index].id) \(f2($0.lookAlike))"
+                        + ($0.byColor ? " (color)" : "")
+                } ?? "none"
+                print("\(fixture.candidates[f.photo]), \(ordinal(f.position)): \(around.joined(separator: ", ")) | decider: \(decider)")
+                print("  \(templateReason(f, metrics: metrics, cellCount: cellCount))")
+            }
+        }
+    }
 }
 
 /// One photo's three reasons, as saved to JSON.
@@ -224,6 +257,12 @@ private func lookAlikeMatrix(_ measured: MeasuredCase) -> [[Double]] {
             lookAlike(featureDistance: measured.distances[i][j], colorDistance: paletteDistance(colors[i], colors[j]))
         }
     }
+}
+
+/// `colorLikeness` for every pair of cells + candidates.
+private func colorLikenessMatrix(_ measured: MeasuredCase) -> [[Double]] {
+    let colors = (measured.gridMetrics + measured.candidateMetrics).map(\.colors)
+    return colors.map { a in colors.map { b in colorLikeness(colorDistance: paletteDistance(a, b)) } }
 }
 
 /// Logs every candidate–candidate and candidate–cell pair, most alike first, and returns them as CSV rows.

@@ -10,6 +10,7 @@ The repo is the Xcode template plus `docs/requirements.md` and `CLAUDE.md`. Befo
 - The reference answer is the **order plus a short note per photo**.
 - **The scoring and the template fallback are required.** Most iPhones can't run the model.
 - **Decision (2026-12-17): Path R. The scorer picks the order.** In spike run 2 the model returned the candidates in the order they were shown in 43 of 45 runs, while the scorer broke no avoid rules in 4 of 5 cases. Path M is dropped.
+- **Decision (2026-12-21): v1 uses template reasons only, no Foundation Models.** Model-written reasons are a possible later feature. The model was the only reason for iOS 27; every Vision API we use needs iOS 18 (deployment target change pending your OK).
 - **Scope now, on Xcode 26.3:** only the code that doesn't need the iOS 27 SDK, plus its unit tests, passing in the Simulator. `VisionMetrics` is written now but run later. No Foundation Models code until Xcode 27 is installed. The deployment target stays at 26.2 for now.
 - I refer to the requirements by their section names. The warnings (Analysis step 3) go with grid simulation and scoring.
 - **Similarity means "looks alike"** (2026-12-17): feature-print distance plus palette distance. There's no separate duplicate check and no perceptual hash, and the old Analysis step 1 (keep the best of near-duplicates) is dropped.
@@ -85,6 +86,12 @@ If you want to try the Vision metrics before the macOS upgrade, your iPhone 12 m
 - For each case, the scorer's order (C) gets one reason per photo three ways: the model with text only, the model with images (default guardrails; permissive guardrails only after a refusal), and templates built from metrics (`ReasonTemplates.swift`).
 - A reason explains a position: each photo's neighbors right after it's posted, and how much each one looks like it. The model gets the same facts in its prompt (`reasonsPrompt`).
 - The log shows the three reasons side by side with your note, plus refusals. You judge which one explains the order.
+- Result: no refusals. Templates won (see the decision above).
+
+**Template reasons, rewritten (2026-12-21):**
+- **Color names** come from counting named pixels (`colorNames(of:)`, on a 48 px wide copy), not from naming the kMeans cluster averages, which blended red coats and straw into wrong colors. The naming cutoffs were checked against every fixture photo. Known limit: dry grass in smoky sunlight has the same pixel colors as the pink dress, so it's named pink too.
+- **Wording:** one sentence per photo naming only the image that decided its position: the most alike image it would sit next to if it swapped places with another photo ("Goes 2nd to stay away from a, which looks like it."), or, at look-alike ≥ 0.7, the one it still sits next to. If neither, it "fits anywhere". The shared color is named only when the color part of the look-alike score outweighs the feature-print part. With the placeholder weights it always does, so this waits for the tuning.
+- `SpikeTests/templateReasons` prints the reasons, no model.
 
 **Next:** you label look-alike pairs from `look-alike-pairs.csv`, then I tune the scorer weights in `Tuning.swift` against your labels.
 
@@ -216,11 +223,11 @@ errors: none | GenerationError.<case>: <debugDescription>
 - The same data is saved as JSON through `Attachment.record`, together with the cropped cells as PNGs, in the `.xcresult` bundle.
 
 ### Spike outcome
-**Path R** (decided 2026-12-17; the options were M, R or Stop). Whether the model or templates write the reasons is decided after spike run 3.
+**Path R** (decided 2026-12-17; the options were M, R or Stop). Reasons come from templates only (decided 2026-12-21 after spike run 3).
 
 ## Later phases (milestones only)
 
-**Path R:** the permutation scorer picks the order on every device and powers the live scores and warnings when the user drags to reorder. Reasons come from templates; on capable devices maybe from the model, depending on spike run 3.
+**Path R:** the permutation scorer picks the order on every device and powers the live scores and warnings when the user drags to reorder. Reasons come from templates.
 
 ### Phase 1: dropped (2026-12-17)
 Picking the best of near-duplicates is out. Photos that look alike are kept apart by the scoring instead.
@@ -236,8 +243,8 @@ Picking the best of near-duplicates is out. Photos that look alike are kept apar
 - The spike log already shows the scorer's order (variant C) next to the model's and your reference.
 
 ### Phase 3: reasons (Analysis step 4)
-- The **template reasons are required**: they're built from metrics and are the default on most devices. A first version exists from spike run 3.
-- On capable devices, reasons come from the model only if spike run 3 shows they explain the order better. After a refusal, the app shows the template reasons.
+- **Template reasons only**, built from metrics, on every device. The rewritten version (one sentence, the deciding image only) exists from the spike.
+- Revisit the color clause and the 0.7 "still alike" cutoff after the weights are tuned.
 - **Manual:** none.
 - **Tests:** template text from fixture metrics.
 
@@ -247,7 +254,7 @@ Picking the best of near-duplicates is out. Photos that look alike are kept apar
 - Settings: platform and pinned posts 0–3.
 - Grid preview with step-through, drag to reorder, and live scores and warnings.
 - **Open:** the Pixelfed ratio, and whether to remember the grid.
-- **Manual:** check on the iPhone 12 mini, which exercises the template path.
+- **Manual:** check on the iPhone 12 mini (it runs iOS 18+, so it works once the deployment target is lowered).
 - **Tests:** only the pure logic above.
 
 ### Phase 5: Share Extension

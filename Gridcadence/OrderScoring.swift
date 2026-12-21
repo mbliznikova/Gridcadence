@@ -1,8 +1,12 @@
 /// How much two images look alike, 0 (not at all) to 1, from feature-print and palette distances.
 nonisolated func lookAlike(featureDistance: Double, colorDistance: Double) -> Double {
     let feature = 1 - min(featureDistance / Tuning.featureDistanceScale, 1)
-    let color = 1 - min(colorDistance / Tuning.colorDistanceScale, 1)
-    return Tuning.featureWeight * feature + Tuning.colorWeight * color
+    return Tuning.featureWeight * feature + Tuning.colorWeight * colorLikeness(colorDistance: colorDistance)
+}
+
+/// How alike two palettes are, 0–1: the color part of `lookAlike`, before its weight.
+nonisolated func colorLikeness(colorDistance: Double) -> Double {
+    1 - min(colorDistance / Tuning.colorDistanceScale, 1)
 }
 
 /// Total look-alike score of neighbors over the grids after each post of `order` (indices into the candidates).

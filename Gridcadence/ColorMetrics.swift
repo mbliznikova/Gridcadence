@@ -48,26 +48,53 @@ nonisolated func dominantColors(of image: CIImage, count: Int = Tuning.dominantC
     }
 }
 
-/// A coarse color name for the model prompt, e.g. "dark green", "beige", "light gray".
+/// The names covering at least `Tuning.colorNameMinShare` of the image's pixels, largest share first.
+/// Pixels are named one by one, so mixed colors (red coats on straw) don't blend into a wrong name.
+nonisolated func colorNames(of image: CGImage) -> [String] {
+    let width = Tuning.colorNameSampleWidth
+    let height = max(1, width * image.height / max(image.width, 1))
+    guard let pixels = RGBAPixels(image, width: width, height: height) else { return [] }
+    return colorNames(of: pixels)
+}
+
+nonisolated func colorNames(of pixels: RGBAPixels) -> [String] {
+    var counts: [String: Int] = [:]
+    for y in 0..<pixels.height {
+        for x in 0..<pixels.width {
+            let (r, g, b) = pixels.rgb(x, y)
+            counts[colorName(hsb(r: Double(r) / 255, g: Double(g) / 255, b: Double(b) / 255)), default: 0] += 1
+        }
+    }
+    let minCount = Tuning.colorNameMinShare * Double(pixels.width * pixels.height)
+    return counts.filter { Double($0.value) >= minCount }
+        .sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
+        .map(\.key)
+}
+
+/// A coarse color name, e.g. "dark green", "beige", "light gray".
 nonisolated func colorName(_ c: HSB) -> String {
     if c.b < Tuning.nameBlackMaxBrightness { return "black" }
-    if c.s < Tuning.nameGrayMaxSaturation {
-        if c.b >= Tuning.nameWhiteMinBrightness { return "white" }
+    if c.b >= Tuning.nameWhiteMinBrightness && c.s < Tuning.nameWhiteMaxSaturation { return "white" }
+    if c.s < Tuning.nameGrayMaxSaturation || c.s * c.b < Tuning.nameGrayMaxChroma {
         if c.b >= Tuning.nameLightMinBrightness { return "light gray" }
         if c.b < Tuning.nameDarkMaxBrightness { return "dark gray" }
         return "gray"
     }
+    if c.h < Tuning.nameWarmMaxHue || c.h >= Tuning.namePinkMinHue {
+        let reddish = c.h < Tuning.nameReddishMaxHue || c.h >= Tuning.namePinkMinHue
+        if c.b < Tuning.nameBrownMaxBrightness {
+            return reddish && c.s >= Tuning.nameDarkRedMinSaturation ? "dark red" : "brown"
+        }
+        if c.s < Tuning.nameWarmPaleMaxSaturation { return reddish ? "pink" : "beige" }
+        if reddish { return "red" }
+        return c.h < Tuning.nameYellowMinHue ? "orange" : "yellow"
+    }
     let hues: [(below: Double, name: String)] = [
-        (15, "red"), (45, "orange"), (70, "yellow"), (160, "green"),
-        (195, "teal"), (255, "blue"), (290, "purple"), (345, "pink"), (361, "red"),
+        (70, "yellow"), (160, "green"), (195, "teal"), (255, "blue"), (290, "purple"), (345, "pink"),
     ]
-    let base = hues.first { c.h < $0.below }?.name ?? "red"
-    let pale = c.s < Tuning.namePaleMaxSaturation && c.b >= Tuning.nameLightMinBrightness
-    let dark = c.b < Tuning.nameDarkMaxBrightness
-    if base == "orange" && pale { return "beige" }
-    if base == "orange" && dark { return "brown" }
-    if pale { return "pale " + base }
-    if dark { return "dark " + base }
+    let base = hues.first { c.h < $0.below }?.name ?? "pink"
+    if c.b < Tuning.nameDarkMaxBrightness { return "dark " + base }
+    if c.s < Tuning.namePaleMaxSaturation && c.b >= Tuning.nameLightMinBrightness { return "pale " + base }
     return base
 }
 

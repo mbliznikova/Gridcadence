@@ -5,7 +5,7 @@ iPhone app: user gives 1–6 candidate photos + a screenshot of their profile gr
 
 ## Constraints
 - Native iOS, SwiftUI, iPhone only, iOS 27+.
-- All analysis on device: Vision, Core Image, Foundation Models (image input). No network calls, no backend, no accounts, no third-party SDKs.
+- All analysis on device: Vision, Core Image. No Foundation Models in v1. No network calls, no backend, no accounts, no third-party SDKs.
 - Minimal code, no over-abstraction. Plain structs and functions.
 - All thresholds/weights as named constants in `Tuning.swift`.
 - A Share Extension target (with an App Group shared with the app) will be added before the app phase. It doesn't exist during the spike.
@@ -20,7 +20,9 @@ A test in `GridcadenceTests`, run on an Apple silicon Mac with Apple Intelligenc
 
 I'll compare results to reference answers and decide one of: the model picks the order / the model only writes the reasons / stop.
 
-**Decision (2026-12-17): the scorer picks the order** (Analysis step 2). The model returned the candidates in the order they were shown, while the scorer kept to the reference rules in 4 of 5 cases. Next spike step: compare model reasons with template reasons for the scorer's order.
+**Decision (2026-12-17): the scorer picks the order** (Analysis step 2). The model returned the candidates in the order they were shown, while the scorer kept to the reference rules in 4 of 5 cases.
+
+**Decision (2026-12-21): v1 uses template reasons only, no Foundation Models.** In spike run 3 the model's reasons were generic, often got colors wrong or described the wrong photo, and rarely named a neighbor; the templates were the only ones that matched the data.
 
 ## Input
 - Share extension: 1–6 photos from Photos → opens the app with them loaded. Same via in-app PhotosPicker.
@@ -37,9 +39,9 @@ Similarity means **looks alike**: feature-print distance plus color (palette) di
    - variety across the top 9–12 cells, weighted to the top 6–9: hue, brightness, subject scale; penalize runs of 3 similar,
    - mode: **Distinct** (default) or **Cohesive** (keep the overall palette, still no merging neighbors).
 3. **Warnings per candidate:** crop cuts a face/main subject, low aesthetics score, utility image (screenshot/doc), looks alike a post it will sit next to.
-4. **Reasons:** one line per candidate explaining its position: which neighbors it sits next to after it's posted, and why it doesn't look like them. Templates built from the metrics always work; on capable devices the on-device model may write them instead (decided by the spike). Templates are used whenever the model is unavailable or refuses (guardrails).
+4. **Reasons:** one short sentence per candidate, built from the metrics by templates, saying why it goes in that position. It names only the image that decided it: the most alike one it was kept away from, or, if no spot was good, the one it still sits next to. Colors are named only when color is what makes the two look alike.
 
-Scoring (steps 1–3) and the template reasons are required: most iPhones can't run the on-device model, so the app must give a full recommendation without it.
+Scoring (steps 1–3) and the template reasons give the full recommendation on every device.
 
 ## Output
 - Preview of the future grid, new posts highlighted.
@@ -47,11 +49,12 @@ Scoring (steps 1–3) and the template reasons are required: most iPhones can't 
 - Drag to reorder; scores and warnings update live.
 
 ## Tests
-Unit tests (Swift Testing) with fixture screenshots/metrics for: cell cropping, grid shift + pinned posts, permutation scoring. Vision/Foundation Models don't run in the Simulator (the spike runs them on a Mac) — keep them behind thin functions.
+Unit tests (Swift Testing) with fixture screenshots/metrics for: cell cropping, grid shift + pinned posts, permutation scoring. Vision (and the spike's Foundation Models code) doesn't run in the Simulator (the spike runs it on a Mac) — keep it behind thin functions.
 
 ## Later features
 - **Color clash / harmony:** a measure of whether two neighbors' colors clash, scored alongside look-alike. A similarity-only score can't keep clashing colors apart (spike case04: the scorer put a photo that clashes with the newest post directly above it).
 - **Rows-of-three mode:** look-alikes are grouped into one themed row of three instead of kept apart (spike case05: three battle photos posted as one row under the pinned posts).
+- **Model-written reasons:** on devices with Apple Intelligence, the on-device Foundation Model could write the reasons from the same facts as the templates, with the templates as the fallback when it's unavailable or refuses. Spike run 3 found them less accurate than the templates, so this needs a better prompt first.
 
 ## Not in v0
 Instagram/Pixelfed APIs, stats/analytics module, Android/web, posting, accounts.

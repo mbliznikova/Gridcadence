@@ -6,9 +6,11 @@ nonisolated struct RGBAPixels {
     let height: Int
     var data: [UInt8]
 
-    init?(_ image: CGImage) {
-        width = image.width
-        height = image.height
+    /// The image's pixels, scaled to `width` × `height` when given.
+    init?(_ image: CGImage, width: Int? = nil, height: Int? = nil) {
+        self.width = width ?? image.width
+        self.height = height ?? image.height
+        let width = self.width, height = self.height
         data = [UInt8](repeating: 0, count: width * height * 4)
         let drawn = data.withUnsafeMutableBytes { buffer in
             guard let context = CGContext(
