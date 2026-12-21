@@ -55,7 +55,9 @@ nonisolated func detectCellRects(in image: CGImage) -> [CGRect] {
     }
     guard let background = mostCommon(rowColor.compactMap { $0 }) else { return [] }
 
-    let isSeparator = rowColor.map { color in color.map { matches($0, background) } ?? false }
+    // Any uniform row separates content, e.g. the 1 px border above the tab bar. Inside a grid row
+    // a row is never uniform, because the gaps differ from the photos.
+    let isSeparator = rowColor.map { $0 != nil }
     var rects: [CGRect] = []
     for run in contentRuns(isSeparator) {
         rects += cellsInRun(run, pixels: pixels, background: background)

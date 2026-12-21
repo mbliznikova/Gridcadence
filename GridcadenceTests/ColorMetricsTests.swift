@@ -47,6 +47,18 @@ struct ColorMetricsTests {
         #expect(colorName(color) == name)
     }
 
+    @Test func paletteDistances() {
+        let red = HSB(h: 0, s: 1, b: 1), cyan = HSB(h: 180, s: 1, b: 1)
+        let black = HSB(h: 0, s: 0, b: 0), white = HSB(h: 0, s: 0, b: 1)
+        #expect(paletteDistance([red, white], [red, white]) == 0)
+        #expect(abs(paletteDistance([black], [white]) - 1) < 1e-9)
+        #expect(abs(paletteDistance([red], [cyan]) - 2) < 1e-9)
+        // A small share of a far color counts for little.
+        var mostlyRed = red; mostlyRed.weight = 0.9
+        var bitOfCyan = cyan; bitOfCyan.weight = 0.1
+        #expect(paletteDistance([mostlyRed, bitOfCyan], [red]) < paletteDistance([cyan], [red]))
+    }
+
     @Test func hsbConversion() {
         #expect(hsb(r: 0, g: 0, b: 1) == HSB(h: 240, s: 1, b: 1))
         #expect(hsb(r: 0.5, g: 0.5, b: 0.5) == HSB(h: 0, s: 0, b: 0.5))

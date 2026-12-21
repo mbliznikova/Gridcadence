@@ -71,6 +71,34 @@ nonisolated func colorName(_ c: HSB) -> String {
     return base
 }
 
+/// How different two palettes are, 0 (same) to ~2. Each color is matched to the nearest color of the
+/// other palette in the HSB cone, weighted by its share, both ways.
+nonisolated func paletteDistance(_ a: [HSB], _ b: [HSB]) -> Double {
+    guard !a.isEmpty, !b.isEmpty else { return 0 }
+    return (nearestDistance(from: a, to: b) + nearestDistance(from: b, to: a)) / 2
+}
+
+private nonisolated func nearestDistance(from a: [HSB], to b: [HSB]) -> Double {
+    let weights = a.map { $0.weight ?? 1 }
+    let total = weights.reduce(0, +)
+    guard total > 0 else { return 0 }
+    var sum = 0.0
+    for (color, weight) in zip(a, weights) {
+        sum += weight * b.map { coneDistance(color, $0) }.min()!
+    }
+    return sum / total
+}
+
+/// Distance in the HSB cone: hue is an angle, saturation × brightness the radius, brightness the height.
+private nonisolated func coneDistance(_ a: HSB, _ b: HSB) -> Double {
+    func point(_ c: HSB) -> (Double, Double, Double) {
+        let angle = c.h * .pi / 180
+        return (c.s * c.b * cos(angle), c.s * c.b * sin(angle), c.b)
+    }
+    let p = point(a), q = point(b)
+    return ((p.0 - q.0) * (p.0 - q.0) + (p.1 - q.1) * (p.1 - q.1) + (p.2 - q.2) * (p.2 - q.2)).squareRoot()
+}
+
 // MARK: - Helpers
 
 /// Renders the first `count` pixels of row 0 as sRGB floats [r, g, b, a].

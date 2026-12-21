@@ -7,7 +7,8 @@ nonisolated enum Tuning {
     /// Instagram grid thumbnail shape: height / width.
     static let cellAspect: CGFloat = 4.0 / 3.0
     /// A pixel row or column is "uniform" when every RGB channel varies by at most this much (0–255).
-    static let separatorMaxSpread = 12
+    /// JPEG screenshots have noise of ~17 inside the gaps.
+    static let separatorMaxSpread = 24
     /// How far a gap color may differ from the background color, per channel (0–255).
     static let backgroundMatchTolerance = 12
     /// Allowed relative difference between measured and expected cell width/height.
@@ -43,8 +44,22 @@ nonisolated enum Tuning {
 
     // MARK: Similarity
 
-    /// Feature-print distance below which two images count as near-duplicates. Placeholder: calibrate in the spike.
-    static let nearDuplicateDistance = 0.35
     /// How many most-similar images to list per candidate in the model prompt.
     static let promptSimilarCount = 3
+
+    // MARK: Look-alike score (placeholders, to tune against labeled pairs)
+
+    /// Feature-print distance at or above which two images don't look alike at all (seen: 0.26–1.3).
+    static let featureDistanceScale = 1.0
+    /// Palette distance at or above which two palettes don't look alike at all (range 0–2).
+    static let colorDistanceScale = 1.0
+    static let featureWeight = 0.5
+    static let colorWeight = 0.5
+
+    // MARK: Template reasons
+
+    /// A neighbor this alike (look-alike 0–1) is mentioned as "still looks somewhat like".
+    static let reasonStillAlike = 0.7
+    /// Brightness difference (0–1) from every neighbor that makes a photo "darker/lighter than all of them".
+    static let reasonBrightnessGap = 0.2
 }

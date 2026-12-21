@@ -3,14 +3,26 @@ import Foundation
 /// One spike case from `Fixtures/caseNN/caseNN.json`.
 struct FixtureCase: Decodable {
     struct Reference: Decodable {
+        /// One acceptable order, for first-pick and τ.
         var order: [String]
+        var avoid: [AvoidRule]
         var notes: [String: String]
+    }
+
+    enum CheckAt: String, Decodable {
+        /// Avoid rules hold after every post (default).
+        case everyPost
+        /// Avoid rules hold only on the grid after the last post.
+        case final
     }
 
     var id: String
     var pinned: Int
     var expectedCells: Int
     var candidates: [String]
+    /// Groups of ids (candidates or cells) that are near-duplicates of each other.
+    var nearDuplicates: [[String]]
+    var checkAt: CheckAt?
     var reference: Reference
     var comment: String?
 

@@ -6,7 +6,7 @@ You plan the order of someone's next posts on a 3-column photo grid. \
 Each new post appears top-left, after any pinned posts, and pushes every existing post one place to the right or down. \
 Choose an order so that, after each post, neighboring cells (left, right, above, below) don't look alike \
 in color, brightness or content, and the top 9 cells look varied. \
-Never put near-duplicates next to each other. Use only the data given. \
+Never put photos that look alike next to each other. Use only the data given. \
 For each photo write one short, plain sentence naming the visual reason.
 """
 
@@ -26,7 +26,7 @@ nonisolated func orderPrompt(grid: [ImageMetrics], candidates: [ImageMetrics], d
         return line
     }
 
-    lines.append("Most similar pairs (distance; lower = more alike; below \(format(Tuning.nearDuplicateDistance)) = near-duplicate):")
+    lines.append("Most similar pairs (distance; lower = more alike):")
     var pairs: [String] = []
     var seen = Set<[Int]>()
     for i in grid.count..<all.count {
@@ -34,13 +34,40 @@ nonisolated func orderPrompt(grid: [ImageMetrics], candidates: [ImageMetrics], d
             .sorted { distances[i][$0] < distances[i][$1] }
             .prefix(Tuning.promptSimilarCount)
         for j in nearest where seen.insert([min(i, j), max(i, j)]).inserted {
-            let d = distances[i][j]
-            let mark = d < Tuning.nearDuplicateDistance ? " (near-duplicate)" : ""
-            pairs.append("\(all[i].id)–\(all[j].id) \(format(d))\(mark)")
+            pairs.append("\(all[i].id)–\(all[j].id) \(format(distances[i][j]))")
         }
     }
     lines.append(pairs.joined(separator: ", "))
     lines.append("Return every candidate id once, in posting order, and one reason per candidate.")
+    return lines.joined(separator: "\n")
+}
+
+/// System instructions for the model that explains an order the scorer chose (Path R).
+nonisolated let reasonsInstructions = """
+You explain the posting order chosen for someone's 3-column photo grid. \
+Each new post appears top-left, after any pinned posts, and pushes every existing post one place to the right or down. \
+The order was chosen so that neighboring cells don't look alike. \
+For each photo write one short, plain sentence saying why it goes in its position: \
+name what makes it look different from the neighbors listed for it, such as its colors, brightness or what it shows. \
+Use only the data given. Don't suggest a different order.
+"""
+
+/// The prompt describing the grid, the candidates, the chosen order and each photo's neighbors after its post.
+/// `facts` index into `grid + candidates`.
+nonisolated func reasonsPrompt(grid: [ImageMetrics], candidates: [ImageMetrics], facts: [ReasonFacts], pinned: Int) -> String {
+    let all = grid + candidates
+    var lines = ["Pinned posts: \(pinned)"]
+    lines.append("Current grid, top row first (id: brightness 0–1; main colors; aesthetics −1…1; utility):")
+    lines += grid.map(describe)
+    lines.append("Candidates (shown cropped to 3:4 on the grid):")
+    lines += candidates.map(describe)
+    lines.append("Posting order: " + facts.map { candidates[$0.photo].id }.joined(separator: ", "))
+    lines.append("Neighbors of each photo right after it's posted (look-alike 0–1, higher = more alike):")
+    for f in facts {
+        let around = f.neighbors.map { "\(all[$0.index].id) \(sideText($0.side)) \(format($0.lookAlike))" }
+        lines.append("\(candidates[f.photo].id) (\(ordinal(f.position))): " + around.joined(separator: ", "))
+    }
+    lines.append("Return one reason per photo id.")
     return lines.joined(separator: "\n")
 }
 

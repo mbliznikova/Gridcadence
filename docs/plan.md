@@ -8,9 +8,11 @@ The repo is the Xcode template plus `docs/requirements.md` and `CLAUDE.md`. Befo
 - The spike is a **test in `GridcadenceTests`**. Fixtures load from the test bundle and results print to the test log.
 - Fixtures are **Instagram only** (3 columns, 3:4 cells). The Pixelfed ratio stays open.
 - The reference answer is the **order plus a short note per photo**.
-- **The scoring and the template fallback are required.** Most iPhones can't run the model. Path R (scorer picks the order) is the expected default. Path M (model picks the order) stays as a branch.
+- **The scoring and the template fallback are required.** Most iPhones can't run the model.
+- **Decision (2026-12-17): Path R. The scorer picks the order.** In spike run 2 the model returned the candidates in the order they were shown in 43 of 45 runs, while the scorer broke no avoid rules in 4 of 5 cases. Path M is dropped.
 - **Scope now, on Xcode 26.3:** only the code that doesn't need the iOS 27 SDK, plus its unit tests, passing in the Simulator. `VisionMetrics` is written now but run later. No Foundation Models code until Xcode 27 is installed. The deployment target stays at 26.2 for now.
-- I refer to the requirements by their section names. "Near-duplicates" means Analysis step 1 only. The warnings (Analysis step 4) go with grid simulation and scoring.
+- I refer to the requirements by their section names. The warnings (Analysis step 3) go with grid simulation and scoring.
+- **Similarity means "looks alike"** (2026-12-17): feature-print distance plus palette distance. There's no separate duplicate check and no perceptual hash, and the old Analysis step 1 (keep the best of near-duplicates) is dropped.
 - Open items: remembering the grid and the Pixelfed ratio stay open. The fallback question is answered by the decision above (fallback required), so I'll remove it from Open.
 
 ## ⚠️ Blocker for running anything on the Mac
@@ -72,6 +74,20 @@ If you want to try the Vision metrics before the macOS upgrade, your iPhone 12 m
 - I write `PostingOrderModel.swift` and `SpikeTests.swift`.
 - You run them on the Mac and paste the log.
 
+**Spike run 2 (2026-12-17):**
+- Fixtures carry `avoid` rules (`nextTo`, `above`, `below` between a photo and a cell or another photo) and an optional `"checkAt": "final"`. Each order is checked against them after every post, or only after the last post when the case says so. First-pick and τ are measured against the example order.
+- **Shuffle:** A and B run 3 times per case. Each run shows the candidates in a different seeded order, renamed `p1…pn`, so neither input order nor letters carry the answer. The log shows how much the order changes between runs.
+- **Variant C, no model:** the Path R scorer (`GridSimulation.swift`, `OrderScoring.swift`) tries every permutation and minimizes the look-alike score of neighbors after each post. It's checked against the same rules.
+- **Guardrails:** B also runs as B+ with `SystemLanguageModel(guardrails: .permissiveContentTransformations)`. Refusals are logged per case and variant. On a refusal the app falls back to template reasons.
+- **Look-alike pairs:** every candidate–candidate and candidate–cell pair is listed per case, with its feature-print distance, palette distance and look-alike score, and saved as `look-alike-pairs.csv`, for labeling. No threshold is calibrated yet.
+
+**Spike run 3, reasons only (2026-12-17):**
+- For each case, the scorer's order (C) gets one reason per photo three ways: the model with text only, the model with images (default guardrails; permissive guardrails only after a refusal), and templates built from metrics (`ReasonTemplates.swift`).
+- A reason explains a position: each photo's neighbors right after it's posted, and how much each one looks like it. The model gets the same facts in its prompt (`reasonsPrompt`).
+- The log shows the three reasons side by side with your note, plus refusals. You judge which one explains the order.
+
+**Next:** you label look-alike pairs from `look-alike-pairs.csv`, then I tune the scorer weights in `Tuning.swift` against your labels.
+
 ### Manual steps (you)
 - **Now:** add fixture cases to `GridcadenceTests/Fixtures/` (layout below). They're optional for 0a, because the cropper tests also use synthetic grids.
 - **Before 0b:**
@@ -109,12 +125,12 @@ Filenames are unique across all cases (each starts with its case id). `caseNN.js
 
 | File | Contents |
 |---|---|
-| `Tuning.swift` | `enum Tuning`: `cellAspect = 4/3`, `separatorMaxSpread`, `rowHeightTolerance`, `cornerMaskFraction`, `dominantColorCount = 3`, `nearDuplicateDistance` |
+| `Tuning.swift` | `enum Tuning`: `cellAspect = 4/3`, `separatorMaxSpread`, `rowHeightTolerance`, `cornerMaskFraction`, `dominantColorCount = 3`, look-alike scales and weights |
 | `ImageMetrics.swift` | Plain structs. `HSB { h, s, b, weight? }`. `ImageMetrics { id, brightness, colors: [HSB], aesthetics: Float?, isUtility: Bool?, salientRect: CGRect?, subjectInCrop: Double? }` |
 | `CellCropper.swift` | `detectCellRects(in: CGImage) -> [CGRect]`, `crop(_:to:) -> CGImage`, `maskCorners(_:) -> CGImage`, `centerCropRect(size:aspect:) -> CGRect`, `fractionInside(_:_:) -> Double` |
 | `ColorMetrics.swift` | `brightness(of: CIImage) -> Double`: `areaAverage`, then Rec.709 luma. `dominantColors(of:count:) -> [HSB]`: `kMeans`, rendered to a 1×k bitmap. `colorName(HSB) -> String`: coarse names for the prompt |
 | `VisionMetrics.swift` | **Device/Mac-only, not run in 0a.** `visionMetrics(for: [CGImage]) async throws -> (aesthetics: [(score: Float, isUtility: Bool)], salient: [CGRect?], distances: [[Double]])`. Computes feature prints once per image; returns plain values only |
-| `OrderPrompt.swift` | Pure. `orderInstructions: String` and `orderPrompt(grid:candidates:distances:pinned:) -> String`. Path R reuses it for the reasons prompt later |
+| `OrderPrompt.swift` | Pure. `orderInstructions: String` and `orderPrompt(grid:candidates:distances:pinned:) -> String`. Since spike run 3 also `reasonsInstructions` and `reasonsPrompt(grid:candidates:facts:pinned:)` |
 
 **Test target (`GridcadenceTests/`)**
 
@@ -124,7 +140,7 @@ Filenames are unique across all cases (each starts with its case id). `caseNN.js
 | `OrderComparison.swift` | `compare(model:reference:) -> (valid, firstPickMatch, exactMatch, kendallTau)` |
 | `CellCropperTests.swift` | **Synthetic grids drawn in code:** a header band, then 3 columns of solid 3:4 cells with 2 px gaps, then a partial last row. Checks the exact rects and that the partial row is dropped. **Plus, on every fixture screenshot present:** the cell count equals `expectedCells`. Also tests `centerCropRect`, `fractionInside` and `maskCorners` |
 | `ColorMetricsTests.swift` | A solid red image gives hue ≈ 0 and the expected luma; a black/white split gives 2 colors; `colorName` buckets are checked |
-| `OrderPromptTests.swift` | Fixture `ImageMetrics` produce the expected lines, and near-duplicate pairs are marked |
+| `OrderPromptTests.swift` | Fixture `ImageMetrics` produce the expected lines, and the most similar pairs are listed once |
 | `OrderComparisonTests.swift` | τ, first-pick and exact match; non-permutations are flagged as invalid |
 | `FixtureCaseTests.swift` | Every case JSON decodes, its files exist, and its reference is a permutation of its candidates. Passes trivially when there are no cases yet |
 
@@ -158,7 +174,7 @@ Filenames are unique across all cases (each starts with its case id). `caseNN.js
 
 ### Foundation Model prompt (`OrderPrompt.swift` now; the model call in 0b)
 **Instructions:**
-> You plan the order of someone's next posts on a 3-column photo grid. Each new post appears top-left, after any pinned posts, and pushes every existing post one place to the right or down. Choose an order so that, after each post, neighboring cells (left, right, above, below) don't look alike in color, brightness or content, and the top 9 cells look varied. Never put near-duplicates next to each other. Use only the data given. For each photo write one short, plain sentence naming the visual reason.
+> You plan the order of someone's next posts on a 3-column photo grid. Each new post appears top-left, after any pinned posts, and pushes every existing post one place to the right or down. Choose an order so that, after each post, neighboring cells (left, right, above, below) don't look alike in color, brightness or content, and the top 9 cells look varied. Never put photos that look alike next to each other. Use only the data given. For each photo write one short, plain sentence naming the visual reason.
 
 **Prompt** (about 500 tokens for 12 cells and 6 candidates):
 ```
@@ -169,8 +185,8 @@ g1: 0.82; warm beige, white, soft gray; 0.41; no
 Candidates (shown cropped to 3:4 on the grid):
 a: 0.31; deep blue, black, white; 0.62; no; subject 95% inside crop
 …
-Most similar pairs (distance; lower = more alike; below 0.X = near-duplicate):
-a–g2 0.42, a–c 0.18 (near-duplicate), …
+Most similar pairs (distance; lower = more alike):
+a–g2 0.42, a–c 0.18, …
 Return every candidate id once, in posting order, and one reason per candidate.
 ```
 **Output:**
@@ -200,37 +216,28 @@ errors: none | GenerationError.<case>: <debugDescription>
 - The same data is saved as JSON through `Attachment.record`, together with the cropped cells as PNGs, in the `.xcresult` bundle.
 
 ### Spike outcome
-You read the summary and choose one of:
-- **Model picks the order (M)**
-- **Model only writes reasons (R, expected)**
-- **Stop**
+**Path R** (decided 2026-12-17; the options were M, R or Stop). Whether the model or templates write the reasons is decided after spike run 3.
 
 ## Later phases (milestones only)
 
-**Branch point after the spike:**
-- **Path R (default), model only writes reasons:** the permutation scorer picks the order everywhere. On capable devices, the model writes the reasons from the chosen order and the metrics. On every other device, the reasons come from templates.
-- **Path M, model picks the order:** only on capable devices, and only if the spike clearly beats the scorer. The scorer still picks the order on other devices and powers the live scores and warnings when the user drags to reorder.
+**Path R:** the permutation scorer picks the order on every device and powers the live scores and warnings when the user drags to reorder. Reasons come from templates; on capable devices maybe from the model, depending on spike run 3.
 
-In both paths, scoring and templates ship.
+### Phase 1: dropped (2026-12-17)
+Picking the best of near-duplicates is out. Photos that look alike are kept apart by the scoring instead.
 
-### Phase 1: near-duplicates (Analysis step 1)
-- Group candidates by feature-print distance and keep the best per group: sharpness, exposure, aesthetics, face quality via `DetectFaceCaptureQualityRequest`. The user can override.
-- A new sharpness metric (Laplacian variance with Core Image), with an API check at that point.
-- **Manual:** none.
-- **Tests:** grouping and keep-best on fixture metrics and distance matrices.
-
-### Phase 2: grid simulation + scoring + warnings (Analysis steps 2–4)
-- This phase is **required** and produces the recommendation in Path R.
-- `GridSimulation`: insert after pinned posts, shift everything by one, simulate the grid after each post.
-- `OrderScoring`: neighbor similarity, variety in the top 9–12 cells weighted to the top 6–9, penalty for runs of 3, Distinct/Cohesive modes, all ≤ 720 permutations.
+### Phase 2: grid simulation + scoring + warnings (Analysis steps 1–3)
+- This phase is **required** and produces the recommendation.
+- First: tune the look-alike weights against your labeled pairs.
+- `GridSimulation` (written for spike run 2): insert after pinned posts, shift everything by one, simulate the grid after each post.
+- `OrderScoring` (neighbor look-alike score written for spike run 2; the rest comes here): neighbor similarity, variety in the top 9–12 cells weighted to the top 6–9, penalty for runs of 3, Distinct/Cohesive modes, all ≤ 720 permutations.
 - Warnings per candidate.
 - **Manual:** none.
 - **Tests:** grid shift with 0–3 pinned posts, scoring of permutations on fixture metrics (hand-checked best orders), warnings.
-- After this phase, the spike log can also show the scorer's order next to the model's and your reference.
+- The spike log already shows the scorer's order (variant C) next to the model's and your reference.
 
-### Phase 3: reasons (Analysis step 5)
-- The **template reasons are required**: they're built from metrics and are the default on most devices.
-- On capable devices, reasons come from the model.
+### Phase 3: reasons (Analysis step 4)
+- The **template reasons are required**: they're built from metrics and are the default on most devices. A first version exists from spike run 3.
+- On capable devices, reasons come from the model only if spike run 3 shows they explain the order better. After a refusal, the app shows the template reasons.
 - **Manual:** none.
 - **Tests:** template text from fixture metrics.
 

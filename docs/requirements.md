@@ -14,10 +14,13 @@ iPhone app: user gives 1–6 candidate photos + a screenshot of their profile gr
 A test in `GridcadenceTests`, run on an Apple silicon Mac with Apple Intelligence enabled (the app's hosted test target run as "Designed for iPad"; fallback: a macOS unit-test target). It loads the fixture cases from the test bundle (`GridcadenceTests/Fixtures/`, each case: one grid screenshot + 3–6 candidate photos + a reference order with a short note per photo) and prints results to the test log. It is skipped in the Simulator.
 1. Crop grid cells from the screenshot.
 2. Compute per image: Vision feature print, aesthetics score, dominant colors, brightness, saliency rect.
-3. Send images + metrics to the on-device Foundation Model; ask for the posting order and a one-line reason per photo.
-4. Log the output, latency per call, and errors.
+3. Send images + metrics to the on-device Foundation Model; ask for the posting order and a one-line reason per photo. Each case runs several times with the candidates shuffled.
+4. Pick the order without the model too (the scorer, Analysis step 2), as the baseline.
+5. Check every order against the case's avoid rules (`nextTo`, `above`, `below`), and log the output, latency per call, errors and refusals.
 
 I'll compare results to reference answers and decide one of: the model picks the order / the model only writes the reasons / stop.
+
+**Decision (2026-12-17): the scorer picks the order** (Analysis step 2). The model returned the candidates in the order they were shown, while the scorer kept to the reference rules in 4 of 5 cases. Next spike step: compare model reasons with template reasons for the scorer's order.
 
 ## Input
 - Share extension: 1–6 photos from Photos → opens the app with them loaded. Same via in-app PhotosPicker.
@@ -26,16 +29,17 @@ I'll compare results to reference answers and decide one of: the model picks the
 - Mask thumbnail corners (reel/carousel/pin icons) before computing similarity.
 
 ## Analysis
-1. **Near-duplicates first:** group candidates by feature print distance; keep the best per group (sharpness, exposure, aesthetics score, face quality). User can override.
-2. **Grid simulation:** new posts insert top-left after pinned posts; every post shifts one position. Simulate the grid after each post.
-3. **Score each order** (all permutations, ≤720):
-   - neighbor similarity (left/right/up/down): color, brightness, feature print — penalize merging,
+Similarity means **looks alike**: feature-print distance plus color (palette) distance. There's no separate duplicate check.
+
+1. **Grid simulation:** new posts insert top-left after pinned posts; every post shifts one position. Simulate the grid after each post.
+2. **Score each order** (all permutations, ≤720):
+   - neighbor look-alike (left/right/up/down): color, brightness, feature print — penalize merging,
    - variety across the top 9–12 cells, weighted to the top 6–9: hue, brightness, subject scale; penalize runs of 3 similar,
    - mode: **Distinct** (default) or **Cohesive** (keep the overall palette, still no merging neighbors).
-4. **Warnings per candidate:** crop cuts a face/main subject, low aesthetics score, utility image (screenshot/doc), near-duplicate of a visible post.
-5. **Reasons:** one line per candidate from the on-device model, given the metrics. Template fallback if the model is unavailable.
+3. **Warnings per candidate:** crop cuts a face/main subject, low aesthetics score, utility image (screenshot/doc), looks alike a post it will sit next to.
+4. **Reasons:** one line per candidate explaining its position: which neighbors it sits next to after it's posted, and why it doesn't look like them. Templates built from the metrics always work; on capable devices the on-device model may write them instead (decided by the spike). Templates are used whenever the model is unavailable or refuses (guardrails).
 
-Scoring (steps 2–4) and the template reasons are required: most iPhones can't run the on-device model, so the app must give a full recommendation without it.
+Scoring (steps 1–3) and the template reasons are required: most iPhones can't run the on-device model, so the app must give a full recommendation without it.
 
 ## Output
 - Preview of the future grid, new posts highlighted.
@@ -44,6 +48,10 @@ Scoring (steps 2–4) and the template reasons are required: most iPhones can't 
 
 ## Tests
 Unit tests (Swift Testing) with fixture screenshots/metrics for: cell cropping, grid shift + pinned posts, permutation scoring. Vision/Foundation Models don't run in the Simulator (the spike runs them on a Mac) — keep them behind thin functions.
+
+## Later features
+- **Color clash / harmony:** a measure of whether two neighbors' colors clash, scored alongside look-alike. A similarity-only score can't keep clashing colors apart (spike case04: the scorer put a photo that clashes with the newest post directly above it).
+- **Rows-of-three mode:** look-alikes are grouped into one themed row of three instead of kept apart (spike case05: three battle photos posted as one row under the pinned posts).
 
 ## Not in v0
 Instagram/Pixelfed APIs, stats/analytics module, Android/web, posting, accounts.

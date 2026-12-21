@@ -32,14 +32,14 @@ struct OrderPromptTests {
         #expect(lines.contains("b: 0.30; blue; -0.10; yes"))
     }
 
-    @Test func listsNearestPairsOnceAndMarksNearDuplicates() {
+    @Test func listsNearestPairsOnce() {
         // a's nearest 3: b, g2, g1. b's nearest 3: a (already listed), g2, g1.
-        #expect(prompt.contains("a–b 0.10 (near-duplicate), a–g2 0.50, a–g1 0.70, b–g2 0.60, b–g1 0.80"))
+        #expect(prompt.contains("a–b 0.10, a–g2 0.50, a–g1 0.70, b–g2 0.60, b–g1 0.80"))
         #expect(!prompt.contains("b–a"))
     }
 
-    @Test func instructionsMentionPinnedPostsAndNearDuplicates() {
+    @Test func instructionsMentionPinnedPostsAndLookAlikes() {
         #expect(orderInstructions.contains("pinned"))
-        #expect(orderInstructions.contains("near-duplicates"))
+        #expect(orderInstructions.contains("look alike"))
     }
 }
